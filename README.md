@@ -77,7 +77,7 @@ docker-compose ps
 docker-compose down
 ```
 
-# 04-kollatz: гипотеза Коллатца (Node.js + Redis), с кэшем и без
+## 04-kollatz: гипотеза Коллатца (Node.js + Redis), с кэшем и без
 
 Для каждого числа от 1 до N: если n чётное, n -> n/2, иначе n -> 3n+1, пока не получится 1.
 Считается количество шагов. Расчёт выполняется в двух режимах, результаты сравниваются бенчмарком:
@@ -88,7 +88,7 @@ docker-compose down
 Контейнеры (docker-compose): приложение на Node.js (`app-nocache` или `app-cache`) и хранилище `redis`.
 Количество чисел N задаётся через окружение (файл `.env` или переменная `N`).
 
-## Как работает распределение
+Как работает распределение
 - Числа делятся на блоки (по умолчанию 10000). Контейнер берёт блок из Redis атомарным Lua-скриптом,
   поэтому несколько контейнеров считают параллельно и не пересекаются.
 - У блока "в работе" есть аренда (30 с): если контейнер упал, блок берёт другой.
@@ -97,7 +97,7 @@ docker-compose down
   поэтому после остановки и запуска счёт продолжается с того же места.
 - Когда посчитан последний блок, контейнеры завершаются сами.
 
-## Запуск
+Запуск
 ```sh
 cd 04-kollatz
 docker-compose up -d --build app-nocache      # N берётся из .env (по умолчанию 100000)
@@ -112,7 +112,7 @@ N=1000000 docker-compose up -d app-nocache
 docker-compose up -d --scale app-nocache=3
 ```
 
-## Бенчмарк (режимы по очереди, чтобы не мешали друг другу)
+Бенчмарк (режимы по очереди, чтобы не мешали друг другу)
 ```sh
 docker-compose run --rm app-nocache node status.js reset   # чистое состояние
 docker-compose up -d app-nocache && docker-compose logs -f app-nocache
@@ -123,7 +123,7 @@ docker-compose run --rm app-cache node status.js           # сравнение 
 а при двух завершённых режимах - сравнение времени и проверку, что результаты совпадают.
 Состояние в любой момент: `docker-compose run --rm app-cache node status.js --watch`.
 
-## Остановка и продолжение
+Остановка и продолжение
 ```sh
 docker-compose stop     # остановить всё, данные в Redis сохраняются
 docker-compose start    # продолжить с того же места
@@ -132,7 +132,7 @@ docker-compose down -v  # удалить и данные (начать с нул
 ```
 Для измерения времени расчёт лучше не прерывать: общее время считается от первого до последнего блока.
 
-# 05-tarantool-cache: кэш на Tarantool перед nginx
+## 05-tarantool-cache: кэш на Tarantool перед nginx
 
 Контейнеры (docker-compose):
 - `nginx`: источник данных (origin): статические страницы, `/time` (ответ меняется при каждом запросе) и `/stub_status` (счётчик запросов);
@@ -142,14 +142,14 @@ docker-compose down -v  # удалить и данные (начать с нул
 
 HTTP-сервер кэша написан на встроенных модулях Tarantool (`socket`, `http.client`), внешние модули не нужны.
 
-## Как работает кэш
+Как работает кэш
 - Ключ: адрес запроса вместе с query-строкой (`/time` и `/time?x=1` кэшируются отдельно).
 - Кэшируются только ответы nginx с кодом 200 (тело до 512 КБ). 404, редиректы и ошибки не кэшируются.
 - Заголовки ответа: `X-Cache: HIT | MISS | BYPASS | ERROR`, `X-Cache-Age` и `X-Cache-Expires-In` (секунды).
 - Истёкшие записи удаляются фоновой задачей; данные лежат на диске (том `tarantool-data`).
 - Служебные адреса: `GET /_cache/stats` (hits, misses, entries), `POST /_cache/purge` (очистка кэша).
 
-## Запуск
+Запуск
 ```sh
 cd 05-tarantool-cache
 docker-compose up -d --build
@@ -164,7 +164,7 @@ curl http://127.0.0.1/time            # nginx напрямую: ответ др�
 В браузере: кэш `http://localhost:8080/`, nginx напрямую `http://localhost:20080/` (при пробросе портов VirtualBox из лабы 3).
 Порт 80 на ВМ должен быть свободен.
 
-## Тестер (curl)
+Тестер (curl)
 ```sh
 docker-compose run --rm tester
 ```
@@ -182,7 +182,7 @@ WAIT_EXPIRE=1 CACHE_TTL=10 docker-compose run --rm tester
 sh tester/test.sh
 ```
 
-## Остановка
+Остановка
 ```sh
 docker-compose down       # данные кэша остаются в томе
 docker-compose down -v    # вместе с данными
