@@ -1,0 +1,39 @@
+# Контейнеры: app-nocache / app-cache (Node.js, одно приложение в двух режимах) и redis (хранилище).
+# N берётся из окружения (файл .env или переменная N).
+x-app: &app
+  build: ./app
+  depends_on:
+    redis:
+      condition: service_healthy
+  stop_grace_period: 10s
+
+services:
+  app-nocache:
+    <<: *app
+    environment:
+      REDIS_URL: redis://redis:6379
+      N: ${N:-100000}
+      USE_CACHE: "false"
+      CHUNK_SIZE: ${CHUNK_SIZE:-10000}
+  app-cache:
+    <<: *app
+    environment:
+      REDIS_URL: redis://redis:6379
+      N: ${N:-100000}
+      USE_CACHE: "true"
+      CHUNK_SIZE: ${CHUNK_SIZE:-10000}
+  redis:
+    container_name: kollatz-redis
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  redis-data:
+

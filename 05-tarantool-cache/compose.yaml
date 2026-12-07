@@ -1,0 +1,36 @@
+# nginx - "источник" (origin), tarantool - кэш-прокси перед ним, tester - проверка через curl.
+services:
+  nginx:
+    container_name: cache-nginx
+    image: nginx:alpine
+    ports:
+      - 80:80                     # прямой доступ к nginx (для сравнения с кэшем)
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/html:/usr/share/nginx/html:ro
+  tarantool:
+    container_name: cache-tarantool
+    build: ./tarantool
+    environment:
+      UPSTREAM: http://nginx:80
+      CACHE_TTL: ${CACHE_TTL:-300}   # время жизни кэша, секунд (300 = 5 минут)
+    ports:
+      - 8080:8080                 # клиенты ходят сюда: ответ либо из кэша, либо от nginx
+    volumes:
+      - tarantool-data:/var/lib/tarantool
+    depends_on:
+      - nginx
+  tester:
+    build: ./tester
+    profiles: ["test"]            # не запускается при up, только через run
+    environment:
+      PROXY_URL: http://tarantool:8080
+      ORIGIN_URL: http://nginx
+      CACHE_TTL: ${CACHE_TTL:-300}
+      WAIT_EXPIRE: ${WAIT_EXPIRE:-0}
+    depends_on:
+      - tarantool
+
+volumes:
+  tarantool-data:
+
